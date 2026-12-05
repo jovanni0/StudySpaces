@@ -19,7 +19,7 @@ services:
       start_period: 20s
 
   sqlserver-init:
-    # Rulează SQL/create-db.sql (Lucrarea 8, identic cu 5-7). Scriptul este idempotent — poate fi rerulat.
+    # Rulează `SQL/create-db.sql`. Scriptul este idempotent — poate fi rerulat.
     image: mcr.microsoft.com/mssql/server:2025-latest
     depends_on:
       sqlserver:

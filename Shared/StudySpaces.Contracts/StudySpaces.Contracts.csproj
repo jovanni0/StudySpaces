@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\StudySpaces.Events\StudySpaces.Events.csproj" />
+  </ItemGroup>
+</Project>

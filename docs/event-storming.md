@@ -4,9 +4,9 @@ Happy path: **studentul rezervă → rezervarea e confirmată → studentul face
 
 | Context | Workflow | Declanșat de | Fișier |
 | --- | --- | --- | --- |
-| Rezervări | Creează rezervarea | comanda `CreateReservation` (student) | [creeaza-rezervarea.md](creeaza-rezervarea.md) |
-| Aprobări | Confirmă rezervarea | evenimentul `ReservationCreated` sau comanda `ApproveReservation` (bibliotecar, din interfață) | [confirma-rezervarea.md](confirma-rezervarea.md) |
-| Utilizare | Înregistrează prezența | comanda `CheckIn` (student) | [inregistreaza-prezenta.md](inregistreaza-prezenta.md) |
+| Rezervări | Creează rezervarea | comanda `CreateReservation` (student) | [creeaza-rezervarea.md](workflows/creeaza-rezervarea.md) |
+| Aprobări | Confirmă rezervarea | evenimentul `ReservationCreated` sau comanda `ApproveReservation` (bibliotecar, din interfață) | [confirma-rezervarea.md](workflows/confirma-rezervarea.md) |
+| Utilizare | Înregistrează prezența | comanda `CheckIn` (student) | [inregistreaza-prezenta.md](workflows/inregistreaza-prezenta.md) |
 
 ## Cronologia evenimentelor
 

@@ -1,2 +1,8 @@
 <Solution>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/StudySpaces.Contracts/StudySpaces.Contracts.csproj" />
+    <Project Path="Shared/StudySpaces.Events.ServiceBus/StudySpaces.Events.ServiceBus.csproj" />
+    <Project Path="Shared/StudySpaces.Events/StudySpaces.Events.csproj" />
+    <Project Path="Shared/StudySpaces.Functional/StudySpaces.Functional.csproj" />
+  </Folder>
 </Solution>

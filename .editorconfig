@@ -1,4 +1,3 @@
-# Stil de cod comun pentru toate laboratoarele PSSC.
 # Documentație: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/code-style-rule-options
 root = true
 
