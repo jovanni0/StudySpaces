@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/Reservations/">
+    <Project Path="Reservations/StudySpaces.Reservations.Domain.Tests/StudySpaces.Reservations.Domain.Tests.csproj" />
+    <Project Path="Reservations/StudySpaces.Reservations.Domain/StudySpaces.Reservations.Domain.csproj" />
+  </Folder>
   <Folder Name="/Shared/">
     <Project Path="Shared/StudySpaces.Contracts/StudySpaces.Contracts.csproj" />
     <Project Path="Shared/StudySpaces.Events.ServiceBus/StudySpaces.Events.ServiceBus.csproj" />
