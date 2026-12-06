@@ -24,7 +24,7 @@ public sealed class CreateReservationErrorTests
             new ValidationError.SlotInPast(Slot),
             new ValidationError.TooFarAhead(Slot, Slot.StartsAt),
             new ValidationError.InvalidParticipants(new ParticipantsError.TooFew(0)),
-            new ValidationError.UnknownEquipment("Printer"),
+            new ValidationError.UnknownEquipment(["Printer"]),
         ]);
 
         Assert.Equal(8, error.ToMessages().Count);
