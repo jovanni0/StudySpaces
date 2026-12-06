@@ -19,8 +19,7 @@ public abstract record ValidationError
     public sealed record SlotInPast(TimeSlot TimeSlot) : ValidationError;
     public sealed record TooFarAhead(TimeSlot TimeSlot, DateTimeOffset LatestStart) : ValidationError;
     public sealed record InvalidParticipants(ParticipantsError Error) : ValidationError;
-    public sealed record UnknownEquipment(string? Raw) : ValidationError;
-
+    public sealed record UnknownEquipment(IReadOnlyList<string?> Unknown) : ValidationError;
 
     public string Code => GetType().Name;
 
@@ -37,7 +36,7 @@ public abstract record ValidationError
             TooFarAhead e => string.Create(CultureInfo.InvariantCulture,
                 $"Time slot starts too far ahead ({e.TimeSlot}); latest allowed start is {e.LatestStart:yyyy-MM-dd HH:mm}"),
             InvalidParticipants e => $"Invalid number of participants ({Describe(e.Error)})",
-            UnknownEquipment e => $"Unknown equipment ({e.Raw ?? "<missing>"})",
+            UnknownEquipment e => $"Unknown equipment: {string.Join(", ", e.Unknown.Select(raw => raw ?? "<missing>"))}",
             _ => throw new UnreachableException(),
         };
     }
