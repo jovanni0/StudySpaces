@@ -1,4 +1,5 @@
 @api = http://localhost:5101
+@id = 01a24c97-439c-7dbd-bb83-f0937b3b836f
 
 ### 201: rezervare validă
 POST {{api}}/reservations
@@ -76,3 +77,23 @@ GET {{api}}/spaces/available?startsAt=2026-12-08T10:00:00%2B02:00&endsAt=2026-12
 
 ### 400: interval invers
 GET {{api}}/spaces/available?startsAt=2026-12-08T12:00:00%2B02:00&endsAt=2026-12-08T10:00:00%2B02:00
+
+# dev
+
+### 1. Status inițial: Requested
+GET {{api}}/reservations/{{id}}
+
+### 2. Aprobări cere aprobare manuală → PendingApproval
+POST {{api}}/dev/events/approval-requested/{{id}}
+
+### 3. Bibliotecarul aprobă → Confirmed
+POST {{api}}/dev/events/reservation-confirmed/{{id}}
+
+### 4. ApprovalRequested întârziat → rămâne Confirmed (Ignored în log)
+POST {{api}}/dev/events/approval-requested/{{id}}
+
+### 5. Check-in → Used
+POST {{api}}/dev/events/checked-in/{{id}}
+
+### Verifică după fiecare pas
+GET {{api}}/reservations/{{id}}

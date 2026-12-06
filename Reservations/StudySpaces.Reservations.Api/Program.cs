@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
+using StudySpaces.Contracts.Events;
 using StudySpaces.Events.ServiceBus;
 using StudySpaces.Reservations.Api.Endpoints;
+using StudySpaces.Reservations.Api.Messaging;
 using StudySpaces.Reservations.Api.Options;
 using StudySpaces.Reservations.Data;
 using StudySpaces.Reservations.Domain.Workflows;
@@ -33,6 +35,13 @@ builder.Services.AddAzureClients(azure => azure.AddServiceBusClient(
         "Lipsește ConnectionStrings:ServiceBus. Porniți emulatorul (docker compose up) sau setați-l în configurație.")));
 builder.Services.AddServiceBusEventSender(builder.Configuration);
 
+builder.Services.AddServiceBusEventListener()
+    .AddHandler<ApprovalRequestedEvent, ApprovalRequestedHandler>()
+    .AddHandler<ReservationConfirmedEvent, ReservationConfirmedHandler>()
+    .AddHandler<CheckedInEvent, CheckedInHandler>();
+
+builder.Services.AddHostedService<ReservationsEventsWorker>();
+
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.RespectNullableAnnotations = true);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
     context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
@@ -47,6 +56,7 @@ app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
+    app.MapDevEvents();
 }
 
 if (app.Environment.IsDevelopment())
