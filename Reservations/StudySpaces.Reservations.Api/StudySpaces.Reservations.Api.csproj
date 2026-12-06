@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StudySpaces.Reservations.Domain\StudySpaces.Reservations.Domain.csproj" />
+    <ProjectReference Include="..\StudySpaces.Reservations.Data\StudySpaces.Reservations.Data.csproj" />
+  </ItemGroup>
+
+</Project>

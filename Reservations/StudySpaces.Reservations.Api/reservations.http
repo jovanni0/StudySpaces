@@ -1,0 +1,66 @@
+@api = http://localhost:5101
+
+### 201: rezervare validă
+POST {{api}}/reservations
+Content-Type: application/json
+
+{
+    "studentId": "LM12345",
+    "spaceId": "S-101",
+    "startsAt": "2026-12-08T10:00:00+02:00",
+    "endsAt": "2026-12-08T12:00:00+02:00",
+    "participants": 3,
+    "requiredEquipment": ["Whiteboard"]
+}
+
+### 409: același interval, alt student
+POST {{api}}/reservations
+Content-Type: application/json
+
+{
+    "studentId": "LM54321",
+    "spaceId": "S-101",
+    "startsAt": "2026-12-08T11:00:00+02:00",
+    "endsAt": "2026-12-08T12:00:00+02:00",
+    "participants": 2,
+    "requiredEquipment": []
+}
+
+### 400: toate câmpurile greșite
+POST {{api}}/reservations
+Content-Type: application/json
+
+{
+    "studentId": "x",
+    "spaceId": "room",
+    "startsAt": "2026-12-08T10:15:00+02:00",
+    "endsAt": "2026-12-08T11:00:00+02:00",
+    "participants": 0,
+    "requiredEquipment": ["Printer"]
+}
+
+### 403: student blocat (din datele de test)
+POST {{api}}/reservations
+Content-Type: application/json
+
+{
+    "studentId": "LM99999",
+    "spaceId": "S-001",
+    "startsAt": "2026-12-09T10:00:00+02:00",
+    "endsAt": "2026-12-09T11:00:00+02:00",
+    "participants": 1,
+    "requiredEquipment": []
+}
+
+### 422: prea mulți participanți și fără proiector
+POST {{api}}/reservations
+Content-Type: application/json
+
+{
+    "studentId": "LM12345",
+    "spaceId": "S-101",
+    "startsAt": "2026-12-09T14:00:00+02:00",
+    "endsAt": "2026-12-09T15:00:00+02:00",
+    "participants": 6,
+    "requiredEquipment": ["Projector"]
+}
