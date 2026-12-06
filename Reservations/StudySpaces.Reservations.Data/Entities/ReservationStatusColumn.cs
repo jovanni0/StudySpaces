@@ -1,7 +1,7 @@
 namespace StudySpaces.Reservations.Data.Entities;
 
 
-public static class ReservationStatus
+public static class ReservationStatusColumn
 {
     public const string Requested = "Requested";
     public const string PendingApproval = "PendingApproval";

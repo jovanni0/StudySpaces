@@ -41,7 +41,7 @@ public sealed class ReservationsQuery(ReservationsContext db) : IReservationsQue
         // Aceeași condiție de suprapunere ca în TimeSlot.Overlaps și în ReservationsRepository.TryAddAsync.
         spaces = spaces.Where(space => !db.Reservations.Any(reservation =>
             reservation.SpaceId == space.SpaceId
-            && reservation.Status != ReservationStatus.Cancelled
+            && reservation.Status != ReservationStatusColumn.Cancelled
             && reservation.StartsAt < endsAt
             && startsAt < reservation.EndsAt));
 

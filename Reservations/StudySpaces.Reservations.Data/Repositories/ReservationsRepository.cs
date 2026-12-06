@@ -4,9 +4,11 @@ using StudySpaces.Functional;
 using StudySpaces.Reservations.Data.Entities;
 using StudySpaces.Reservations.Data.Mapping;
 using StudySpaces.Reservations.Domain.Errors;
+using StudySpaces.Reservations.Domain.Operations;
 using StudySpaces.Reservations.Domain.ReadModels;
 using StudySpaces.Reservations.Domain.Repositories;
 using StudySpaces.Reservations.Domain.States;
+using StudySpaces.Reservations.Domain.ValueObjects;
 
 namespace StudySpaces.Reservations.Data.Repositories;
 
@@ -22,7 +24,7 @@ public sealed class ReservationsRepository(ReservationsContext db) : IReservatio
     {
         List<ActiveReservationRow> rows = await db.Reservations
             .AsNoTracking()
-            .Where(reservation => reservation.Status != ReservationStatus.Cancelled
+            .Where(reservation => reservation.Status != ReservationStatusColumn.Cancelled
                                   && reservation.StartsAt >= from
                                   && reservation.StartsAt < to)
             .Select(reservation => new ActiveReservationRow(
@@ -56,7 +58,7 @@ public sealed class ReservationsRepository(ReservationsContext db) : IReservatio
 
         List<Guid> conflicts = await db.Reservations
             .Where(existing => existing.SpaceId == spaceId
-                               && existing.Status != ReservationStatus.Cancelled
+                               && existing.Status != ReservationStatusColumn.Cancelled
                                && existing.StartsAt < endsAt
                                && startsAt < existing.EndsAt)
             .Select(existing => existing.ReservationId)
@@ -77,6 +79,29 @@ public sealed class ReservationsRepository(ReservationsContext db) : IReservatio
     }
 
 
+    public async Task<StatusUpdateOutcome> AdvanceStatusAsync(
+        ReservationId reservationId, ReservationStatus target, CancellationToken cancellationToken)
+    {
+        Guid id = reservationId.Value;
+        string targetColumn = EntityMapping.ToColumn(target);
+        string[] allowedFrom = [.. ReservationStatusRules.AllowedPredecessors(target).Select(EntityMapping.ToColumn)];
+
+        // Un singur UPDATE ... WHERE Status IN (...): regula din domeniu, aplicată atomic de baza de date.
+        int updated = await db.Reservations
+            .Where(reservation => reservation.ReservationId == id && allowedFrom.Contains(reservation.Status))
+            .ExecuteUpdateAsync(set => set.SetProperty(reservation => reservation.Status, targetColumn), cancellationToken);
+
+        if (updated == 1)
+        {
+            return StatusUpdateOutcome.Advanced;
+        }
+
+        // Nimic schimbat: fie rezervarea e deja mai departe, fie nu există. Contează pentru handler.
+        bool exists = await db.Reservations.AnyAsync(reservation => reservation.ReservationId == id, cancellationToken);
+        return exists ? StatusUpdateOutcome.Ignored : StatusUpdateOutcome.NotFound;
+    }
+
+
     private static ActiveReservation ToActiveReservation(ActiveReservationRow row) => new(
         EntityMapping.ToReservationId(row.ReservationId),
         EntityMapping.ToStudentId(row.StudentId),
@@ -93,7 +118,7 @@ public sealed class ReservationsRepository(ReservationsContext db) : IReservatio
         StartsAt = reservation.TimeSlot.StartsAt,
         EndsAt = reservation.TimeSlot.EndsAt,
         Participants = reservation.Participants.Value,
-        Status = ReservationStatus.Requested,
+        Status = ReservationStatusColumn.Requested,
         CreatedAt = reservation.CreatedAt,
     };
 

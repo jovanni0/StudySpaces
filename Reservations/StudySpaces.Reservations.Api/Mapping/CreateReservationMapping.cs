@@ -31,7 +31,7 @@ public static class CreateReservationMapping
             created.TimeSlot.StartsAt,
             created.TimeSlot.EndsAt,
             created.Participants.Value,
-            ReservationStatus.Requested,
+            ReservationStatusColumn.Requested,
             created.CreatedAt);
     }
 }

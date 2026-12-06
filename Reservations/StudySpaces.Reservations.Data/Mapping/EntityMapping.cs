@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using StudySpaces.Functional;
 using StudySpaces.Reservations.Data.Entities;
 using StudySpaces.Reservations.Domain.ValueObjects;
@@ -28,6 +29,17 @@ internal static class EntityMapping
             _ => throw Corrupt("Space.Type", raw),
         };
     }
+
+
+    public static string ToColumn(ReservationStatus status) => status switch
+    {
+        ReservationStatus.Requested => ReservationStatusColumn.Requested,
+        ReservationStatus.PendingApproval => ReservationStatusColumn.PendingApproval,
+        ReservationStatus.Confirmed => ReservationStatusColumn.Confirmed,
+        ReservationStatus.Used => ReservationStatusColumn.Used,
+        ReservationStatus.Cancelled => ReservationStatusColumn.Cancelled,
+        _ => throw new UnreachableException(),
+    };
 
 
     public static SpaceId ToSpaceId(string raw) => SpaceId.Create(raw).GetValueOrThrow(_ => Corrupt("SpaceId", raw));
