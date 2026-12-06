@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
+using StudySpaces.Events.ServiceBus;
 using StudySpaces.Reservations.Api.Endpoints;
 using StudySpaces.Reservations.Api.Options;
 using StudySpaces.Reservations.Data;
@@ -24,6 +26,12 @@ builder.Services.AddSingleton(services =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CreateReservationWorkflow>();
+
+builder.Services.AddAzureClients(azure => azure.AddServiceBusClient(
+    builder.Configuration.GetConnectionString("ServiceBus")
+    ?? throw new InvalidOperationException(
+        "Lipsește ConnectionStrings:ServiceBus. Porniți emulatorul (docker compose up) sau setați-l în configurație.")));
+builder.Services.AddServiceBusEventSender(builder.Configuration);
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.RespectNullableAnnotations = true);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using StudySpaces.Contracts;
+using StudySpaces.Events;
 using StudySpaces.Functional;
 using StudySpaces.Reservations.Api.Mapping;
 using StudySpaces.Reservations.Api.Models;
@@ -36,14 +38,19 @@ public static class ReservationsEndpoints
     private static async Task<Results<Created<ReservationResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         CreateReservationRequest request,
         CreateReservationWorkflow workflow,
+        IEventSender events,
         CancellationToken cancellationToken)
     {
         Result<ReservationCreated, CreateReservationError> result =
             await workflow.ExecuteAsync(request.ToCommand(), cancellationToken);
 
-        return result.Match<Results<Created<ReservationResponse>, ValidationProblem, ProblemHttpResult>>(
-            created => TypedResults.Created($"/reservations/{created.Id}", created.ToResponse()),
-            error => error.ToHttpResult());
+        return await result.Match<Task<Results<Created<ReservationResponse>, ValidationProblem, ProblemHttpResult>>>(
+            async created =>
+            {
+                await events.SendAsync(Topics.Reservations, created.ToIntegrationEvent(), cancellationToken);
+                return TypedResults.Created($"/reservations/{created.Id}", created.ToResponse());
+            },
+            error => Task.FromResult(error.ToHttpResult()));
     }
 
 
