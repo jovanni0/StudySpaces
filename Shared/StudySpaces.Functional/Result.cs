@@ -108,6 +108,42 @@ public static class Result
         return new Result<TResult, IReadOnlyList<TFailure>>.Error(errors);
     }
 
+
+    /// <summary>Varianta cu cinci rezultate independente a lui <see cref="Combine{T1, T2, TFailure, TResult}"/>.</summary>
+    public static Result<TResult, IReadOnlyList<TFailure>> Combine<T1, T2, T3, T4, T5, TFailure, TResult>(
+        Result<T1, TFailure> first,
+        Result<T2, TFailure> second,
+        Result<T3, TFailure> third,
+        Result<T4, TFailure> fourth,
+        Result<T5, TFailure> fifth,
+        Func<T1, T2, T3, T4, T5, TResult> project)
+        where T1 : notnull
+        where T2 : notnull
+        where T3 : notnull
+        where T4 : notnull
+        where T5 : notnull
+        where TFailure : notnull
+        where TResult : notnull
+    {
+        if (first is Result<T1, TFailure>.Ok ok1
+            && second is Result<T2, TFailure>.Ok ok2
+            && third is Result<T3, TFailure>.Ok ok3
+            && fourth is Result<T4, TFailure>.Ok ok4
+            && fifth is Result<T5, TFailure>.Ok ok5)
+        {
+            return new Result<TResult, IReadOnlyList<TFailure>>.Ok(project(ok1.Value, ok2.Value, ok3.Value, ok4.Value, ok5.Value));
+        }
+
+        List<TFailure> errors = [];
+        CollectError(first, errors);
+        CollectError(second, errors);
+        CollectError(third, errors);
+        CollectError(fourth, errors);
+        CollectError(fifth, errors);
+        return new Result<TResult, IReadOnlyList<TFailure>>.Error(errors);
+    }
+
+
     private static void CollectError<T, TFailure>(Result<T, TFailure> result, List<TFailure> errors)
         where T : notnull
         where TFailure : notnull
