@@ -64,3 +64,15 @@ Content-Type: application/json
     "participants": 6,
     "requiredEquipment": ["Projector"]
 }
+
+### O rezervare după ID
+GET {{api}}/reservations/ID_DIN_POST
+
+### Rezervările unui student
+GET {{api}}/reservations?studentId=LM12345
+
+### Săli libere pentru 3 persoane, cu tablă
+GET {{api}}/spaces/available?startsAt=2026-12-08T10:00:00%2B02:00&endsAt=2026-12-08T12:00:00%2B02:00&participants=3&equipment=Whiteboard
+
+### 400: interval invers
+GET {{api}}/spaces/available?startsAt=2026-12-08T12:00:00%2B02:00&endsAt=2026-12-08T10:00:00%2B02:00

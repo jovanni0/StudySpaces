@@ -48,5 +48,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapReservations();
+app.MapSpaces();
 
 app.Run();

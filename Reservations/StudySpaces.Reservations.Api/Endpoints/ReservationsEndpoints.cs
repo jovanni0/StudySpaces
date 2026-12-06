@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using StudySpaces.Functional;
 using StudySpaces.Reservations.Api.Mapping;
 using StudySpaces.Reservations.Api.Models;
+using StudySpaces.Reservations.Data.Queries;
 using StudySpaces.Reservations.Domain.Errors;
 using StudySpaces.Reservations.Domain.Events;
 using StudySpaces.Reservations.Domain.Workflows;
@@ -20,8 +21,17 @@ public static class ReservationsEndpoints
             .WithName("CreateReservation")
             .WithSummary("Creează o rezervare (workflow-ul \"Creează rezervarea\").");
 
+        group.MapGet("/{reservationId:guid}", GetByIdAsync)
+            .WithName("GetReservation")
+            .WithSummary("O rezervare după identificator.");
+
+        group.MapGet("/", GetByStudentAsync)
+            .WithName("GetStudentReservations")
+            .WithSummary("Rezervările unui student, cele mai noi primele.");
+
         return app;
     }
+
 
     private static async Task<Results<Created<ReservationResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         CreateReservationRequest request,
@@ -34,5 +44,26 @@ public static class ReservationsEndpoints
         return result.Match<Results<Created<ReservationResponse>, ValidationProblem, ProblemHttpResult>>(
             created => TypedResults.Created($"/reservations/{created.Id}", created.ToResponse()),
             error => error.ToHttpResult());
+    }
+
+
+    private static async Task<Results<Ok<ReservationRow>, NotFound>> GetByIdAsync(
+        Guid reservationId,
+        IReservationsQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        return await query.GetByIdAsync(reservationId, cancellationToken) is ReservationRow row
+            ? TypedResults.Ok(row)
+            : TypedResults.NotFound();
+    }
+
+
+    private static async Task<Ok<IReadOnlyList<ReservationRow>>> GetByStudentAsync(
+        string studentId, IReservationsQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        return TypedResults.Ok(await query.GetByStudentAsync(studentId, cancellationToken));
     }
 }
