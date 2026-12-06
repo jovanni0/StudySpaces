@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\StudySpaces.Reservations.Domain\StudySpaces.Reservations.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

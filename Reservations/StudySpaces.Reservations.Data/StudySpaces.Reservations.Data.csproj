@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Persistarea contextului Rezervări cu EF Core, pe schema din SQL/create-db.sql (SQL-first).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StudySpaces.Reservations.Domain\StudySpaces.Reservations.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

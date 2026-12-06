@@ -39,8 +39,8 @@ Așa, aprobarea manuală nu e cod separat: trece prin aceeași validare, aceeaș
 | Direcție | Topic | Subscripție | Eveniment |
 | --- | --- | --- | --- |
 | Consumă | `reservations` | `approvals` | `ReservationCreated` |
-| Publică | `approvals` | `reservations`, `usage` | `ReservationConfirmed` (`pssc.approvals.confirmed.v1`) |
-| Publică | `approvals` | `reservations` | `ApprovalRequested` (`pssc.approvals.requested.v1`) |
+| Publică | `approvals` | `reservations`, `usage` | `ReservationConfirmed` (`study-spaces.approval.confirmed.v1`) |
+| Publică | `approvals` | `reservations` | `ApprovalRequested` (`study-spaces.approval.requested.v1`) |
 
 Mesajele pot sosi de mai multe ori (livrare at-least-once, Lucrarea 8). Dacă cererea are deja o decizie, workflow-ul întoarce `AlreadyDecided`, iar handler-ul confirmă mesajul fără să facă nimic altceva.
 
@@ -61,7 +61,7 @@ workflow: "Confirmă rezervarea"
 // ---------- intrări ----------
 data UnvalidatedApprovalRequest = ReservationId: string AND StudentId: string
                               AND SpaceId: string AND SpaceType: string
-                              AND Date: string AND StartTime: string AND EndTime: string
+                              AND StartsAt: string AND EndsAt: string
                               AND ApprovalSource
 data ApprovalSource = FromReservationCreated
                    OR FromLibrarian(LibrarianId: string)
@@ -73,7 +73,7 @@ data ReservationId = același format ca în Rezervări, tip propriu
 data StudentId = număr matricol, tip propriu
 data SpaceId = string de forma S-000, tip propriu
 data SpaceType = Individual OR Group
-data TimeSlot = Date AND Start AND End
+data TimeSlot = StartsAt AND EndsAt
 data Duration = minute, > 0
 data LibrarianId = string de forma B-00, dintr-o listă fixă   // fără autentificare reală
 data ApprovedBy = Automatic OR Librarian(LibrarianId)
@@ -110,7 +110,7 @@ substep "Validează cererea" =
   input: UnvalidatedApprovalRequest
   output: ValidatedApprovalRequest OR ConfirmReservationFailed
   dependencies: existingApproval, isLibrarian
-  parsează fiecare câmp; Duration = End − Start
+  parsează fiecare câmp; Duration = EndsAt − StartsAt
   combină toate rezultatele (Result.Combine); dacă există erori → ValidationFailed
   dacă ApprovalSource = FromReservationCreated:
       dacă existingApproval(ReservationId) există deja → AlreadyDecided
@@ -134,7 +134,7 @@ substep "Finalizează decizia" =
   output: ConfirmedReservation OR PendingApproval
   dependencies: reminderLead, now
   dacă Approved → ConfirmedReservation cu ConfirmedAt = now
-                  și ReminderAt = Start − reminderLead
+                  și ReminderAt = StartsAt − reminderLead
   dacă AwaitingApproval → PendingApproval cu RequestedAt = now
   // nu poate eșua; ambele ramuri sunt succes și produc câte un eveniment
 ```

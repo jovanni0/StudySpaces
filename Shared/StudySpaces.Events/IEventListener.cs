@@ -1,9 +1,9 @@
 namespace StudySpaces.Events;
 
 /// <summary>
-/// Ascultă mesajele unei subscripții și le predă handler-ului potrivit. <see cref="StartAsync"/> trebuie să
-/// fie idempotent (a doua chemare nu pornește un al doilea ascultător), iar implementarea trebuie eliberată
-/// prin <see cref="IAsyncDisposable"/>.
+/// Ascultă mesajele unor subscripții și le predă handler-ului potrivit. <see cref="StartAsync"/> poate fi apelat
+/// pentru mai multe perechi topic–subscripție și e idempotent pentru fiecare (a doua chemare cu aceeași pereche
+/// nu pornește un al doilea ascultător). Implementarea trebuie eliberată prin <see cref="IAsyncDisposable"/>.
 /// </summary>
 public interface IEventListener : IAsyncDisposable
 {
