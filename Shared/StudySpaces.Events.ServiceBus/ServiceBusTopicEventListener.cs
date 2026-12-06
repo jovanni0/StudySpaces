@@ -22,19 +22,20 @@ internal sealed partial class ServiceBusTopicEventListener(
         dispatchers.ToFrozenDictionary(d => d.EventType, StringComparer.Ordinal);
 
     private readonly SemaphoreSlim gate = new(1, 1);
-    private ServiceBusProcessor? processor;
+    private readonly Dictionary<(TopicName Topic, SubscriptionName Subscription), ServiceBusProcessor> processors = [];
+
 
     public async Task StartAsync(TopicName topic, SubscriptionName subscription, CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
         try
         {
-            if (processor is not null)
+            if (processors.ContainsKey((topic, subscription)))
             {
-                return; // deja pornit: apel idempotent
+                return; // deja pornit pentru această subscripție: apel idempotent
             }
 
-            processor = client.CreateProcessor(topic.Value, subscription.Value, new ServiceBusProcessorOptions
+            ServiceBusProcessor processor = client.CreateProcessor(topic.Value, subscription.Value, new ServiceBusProcessorOptions
             {
                 AutoCompleteMessages = false,
                 MaxConcurrentCalls = 2,
@@ -42,6 +43,8 @@ internal sealed partial class ServiceBusTopicEventListener(
             processor.ProcessMessageAsync += OnMessageAsync;
             processor.ProcessErrorAsync += OnProcessorErrorAsync;
             await processor.StartProcessingAsync(cancellationToken);
+
+            processors[(topic, subscription)] = processor;
             LogStarted(logger, topic.Value, subscription.Value);
         }
         finally
@@ -50,24 +53,27 @@ internal sealed partial class ServiceBusTopicEventListener(
         }
     }
 
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (processor is { IsProcessing: true })
+        foreach (ServiceBusProcessor processor in processors.Values.Where(processor => processor.IsProcessing))
         {
             await processor.StopProcessingAsync(cancellationToken);
         }
     }
 
+
     public async ValueTask DisposeAsync()
     {
-        if (processor is not null)
+        foreach (ServiceBusProcessor processor in processors.Values)
         {
             await processor.DisposeAsync();
-            processor = null;
         }
 
+        processors.Clear();
         gate.Dispose();
     }
+
 
     private async Task OnMessageAsync(ProcessMessageEventArgs args)
     {
