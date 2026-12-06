@@ -28,8 +28,8 @@ Căutarea spațiilor libere (filtru după capacitate, echipament și interval) e
 
 - Catalogul de spații: tip, capacitate, echipamente
 - Studenții blocați și data până la care sunt blocați (actualizată din `StudentBlocked`, venit din Utilizare)
-- Rezervările unui spațiu într-o zi
-- Minutele rezervate de un student într-o zi, pe tip de spațiu
+- Rezervările active (neanulate) din fereastra de rezervare, cu tipul spațiului (`ActiveReservation`); folosite atât pentru limita zilnică, cât și pentru suprapuneri
+- Politica de rezervare (`ReservationPolicy`): fereastra de 7 zile, limitele zilnice pe tip de spațiu, minimul de participanți la grup
 
 ### Comunicare (Lucrarea 8)
 
@@ -47,10 +47,9 @@ workflow: "Creează rezervarea"
   triggered by: comanda "CreateReservation"
   primary input: UnvalidatedReservationRequest
   other input: catalogul de spații, studenții blocați,
-               rezervările spațiului în ziua respectivă,
-               minutele deja rezervate de student în ziua respectivă,
-               limitele zilnice pe tip de spațiu, numărul minim de participanți
-               pentru sălile de grup, cu câte zile înainte se poate rezerva, ora curentă
+               rezervările active din fereastra de rezervare,
+               politica de rezervare (fereastra de 7 zile, limitele zilnice,
+               minimul de participanți la grup), ID-ul noii rezervări, ora curentă
   output events: "ReservationCreated" OR "CreateReservationFailed"
   side-effects: rezervarea salvată cu status Requested,
                 ReservationCreated publicat pe topicul reservations
@@ -93,10 +92,12 @@ data CreateReservationFailed = ValidationFailed OR StudentBlocked OR RuleViolate
 data ValidationFailed = list of ValidationError
 data ValidationError = InvalidStudentId OR InvalidSpaceId OR UnknownSpace
                     OR InvalidTimeSlot(TimeSlotError) OR SlotInPast OR TooFarAhead
-                    OR InvalidParticipants OR UnknownEquipment
+                    OR InvalidParticipants(ParticipantsError)
+                    OR UnknownEquipment(list of string)   // toate numele necunoscute
 data StudentBlocked = StudentId AND BlockedUntil
-data RuleViolated = DailyLimitExceeded OR CapacityExceeded OR TooFewParticipants
-                 OR MissingEquipment
+data RuleViolated = list of RuleViolation      // toate regulile încălcate, nu doar prima
+data RuleViolation = DailyLimitExceeded OR CapacityExceeded OR TooFewParticipants
+                  OR MissingEquipment
 data TooFewParticipants = Participants AND Minimum
 data DailyLimitExceeded = SpaceType AND AlreadyReserved: Duration AND Requested: Duration AND Limit: Duration
 data CapacityExceeded = Participants AND Capacity
@@ -107,36 +108,38 @@ data SlotUnavailable = SpaceId AND TimeSlot AND list of ReservationId   // rezer
 substep "Validează cererea" =
   input: UnvalidatedReservationRequest
   output: ValidatedRequest OR ValidationFailed OR StudentBlocked
-  dependencies: findSpace, blockedUntil, maxDaysAhead, now
+  dependencies: catalog, blockedStudents, policy.BookingWindow, now
   parsează StudentId, TimeSlot (din StartsAt și EndsAt), Participants și echipamentele
-  dacă findSpace(SpaceId) nu găsește nimic → UnknownSpace
+  dacă SpaceId nu există în catalog → UnknownSpace
   dacă TimeSlot nu e valid (ordine, aliniere la 30 min, aceeași zi) → InvalidTimeSlot
-  dacă StartsAt < now → SlotInPast; dacă StartsAt > now + maxDaysAhead (7 zile) → TooFarAhead
+  dacă StartsAt < now → SlotInPast; dacă StartsAt > now + BookingWindow (7 zile) → TooFarAhead
   combină toate rezultatele (Result.Combine); dacă există erori → ValidationFailed
-  dacă blockedUntil(StudentId) > now → StudentBlocked
+  dacă StudentId e în blockedStudents cu BlockedUntil > now → StudentBlocked
   altfel → ValidatedRequest
 
 substep "Verifică regulile" =
   input: ValidatedRequest
   output: CheckedRequest OR RuleViolated
-  dependencies: reservedMinutes, dailyLimit, minGroupParticipants
+  dependencies: activeReservations, policy
   Duration = EndsAt − StartsAt
-  limita = dailyLimit(SpaceType)                // 2h pentru Individual, 4h pentru Group
-  dacă reservedMinutes(StudentId, TimeSlot.Date, SpaceType) + Duration > limita → DailyLimitExceeded
+  limita = policy.DailyLimitFor(SpaceType)      // 2h pentru Individual, 4h pentru Group
+  dejaRezervat = suma duratelor rezervărilor active ale studentului,
+                 în aceeași zi, pe același tip de spațiu
+  dacă dejaRezervat + Duration > limita → DailyLimitExceeded
   dacă Participants > Capacity → CapacityExceeded
-  dacă SpaceType = Group și Participants < minGroupParticipants (2) → TooFewParticipants
+  dacă SpaceType = Group și Participants < policy.MinGroupParticipants (2) → TooFewParticipants
   dacă echipamentele cerute nu sunt toate în spațiu → MissingEquipment
-  altfel → CheckedRequest
+  dacă există încălcări → RuleViolated cu toate, altfel → CheckedRequest
 
 substep "Rezervă intervalul" =
   input: CheckedRequest
   output: CreatedReservation OR SlotUnavailable
-  dependencies: reservationsOf, nextReservationId, now
-  conflicte = rezervările active din reservationsOf(SpaceId, TimeSlot.Date)
+  dependencies: activeReservations, newReservationId, now
+  conflicte = rezervările active ale aceluiași spațiu
               al căror interval se suprapune cu TimeSlot
               (existent.StartsAt < EndsAt ȘI StartsAt < existent.EndsAt)
   dacă există conflicte → SlotUnavailable cu lista lor
-  altfel atașează ReservationId = nextReservationId și CreatedAt = now → CreatedReservation
+  altfel atașează ReservationId = newReservationId și CreatedAt = now → CreatedReservation
 ```
 
 ## Decizii de domeniu
