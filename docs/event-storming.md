@@ -41,7 +41,7 @@ Happy path: **studentul rezervă → rezervarea e confirmată → studentul face
 | `approvals` | Aprobări | `reservations`, `usage` | `ApprovalRequested`, `ReservationConfirmed` |
 | `usage` | Utilizare | `reservations` | `CheckedIn`, `StudentBlocked` |
 
-Fiecare eveniment are un `EventType` stabil și versionat (ex. `pssc.reservations.created.v1`), folosit pentru rutare, ca în Lucrarea 8. Toți consumatorii sunt idempotenți, pentru că un mesaj poate fi livrat de mai multe ori.
+Fiecare eveniment are un `EventType` stabil și versionat (ex. `study-spaces.reservation.created.v1`), folosit pentru rutare, ca în Lucrarea 8. Toți consumatorii sunt idempotenți, pentru că un mesaj poate fi livrat de mai multe ori.
 
 ## Interfața grafică (minimală)
 

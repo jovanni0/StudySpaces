@@ -9,7 +9,7 @@ Studentul ajunge la spațiu și face check-in din interfață. Workflow-ul verif
 | Politică: la `ReservationConfirmed` | `ExpectAttendance` | `Attendance` | `AttendanceExpected` | Da |
 | Sistem automat, la `ReminderAt` | `SendReminder` | `Attendance` | `ReminderSent` | Da |
 | Student, din interfață | `CheckIn` | `Attendance` | `CheckedIn` | Da |
-| Sistem automat, la Start + 15 min fără check-in | `MarkNoShow` | `Attendance` | `NoShowRecorded` | Nu |
+| Sistem automat, la StartsAt + 15 min fără check-in | `MarkNoShow` | `Attendance` | `NoShowRecorded` | Nu |
 | Politică: la al 3-lea `NoShowRecorded` | `BlockStudent` | `StudentPenalty` | `StudentBlocked` | Nu |
 
 Statisticile de utilizare se construiesc din evenimentele `CheckedIn` și `NoShowRecorded`. Sunt o interogare (`GET /statistics`), nu un workflow.
@@ -32,7 +32,7 @@ Statisticile de utilizare se construiesc din evenimentele `CheckedIn` și `NoSho
 | Direcție | Topic | Subscripție | Eveniment |
 | --- | --- | --- | --- |
 | Consumă | `approvals` | `usage` | `ReservationConfirmed` |
-| Publică | `usage` | `reservations` | `CheckedIn` (`pssc.usage.checked-in.v1`) |
+| Publică | `usage` | `reservations` | `CheckedIn` (`study-spaces.checked-in.v1`) |
 | Publică (în afara happy path) | `usage` | `reservations` | `StudentBlocked` |
 
 Handler-ul pentru `ReservationConfirmed` salvează prezența așteptată și programează reminder-ul la `ReminderAt`. E o politică, nu unul dintre cele trei workflow-uri.
@@ -58,7 +58,7 @@ data UnvalidatedCheckIn = ReservationId: string AND StudentId: string
 data ReservationId = același format ca în Rezervări, tip propriu
 data StudentId = număr matricol, tip propriu
 data SpaceId = string de forma S-000, tip propriu
-data TimeSlot = Date AND Start AND End
+data TimeSlot = StartsAt AND EndsAt
 data ExpectedAttendance = ReservationId AND StudentId AND SpaceId AND TimeSlot
 data CheckInWindow = EarlyMinutes AND LateMinutes     // 10 min înainte, 15 min după (inclusiv)
 data MinutesLate = întreg ≥ 0
@@ -99,11 +99,11 @@ substep "Verifică fereastra de timp" =
   input: ValidatedCheckIn
   output: TimelyCheckIn OR TooEarly OR TooLate
   dependencies: checkInWindow, now
-  OpensAt = Start − EarlyMinutes
-  ClosedAt = Start + LateMinutes                  // 15 minute
+  OpensAt = StartsAt − EarlyMinutes
+  ClosedAt = StartsAt + LateMinutes                  // 15 minute
   dacă now < OpensAt → TooEarly
   dacă now > ClosedAt → TooLate
-  altfel → TimelyCheckIn cu MinutesLate = max(0, now − Start)
+  altfel → TimelyCheckIn cu MinutesLate = max(0, now − StartsAt)
 
 substep "Înregistrează prezența" =
   input: TimelyCheckIn
