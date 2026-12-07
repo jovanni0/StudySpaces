@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+    <PackageReference Include="Microsoft.Extensions.Azure" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StudySpaces.Usage.Domain\StudySpaces.Usage.Domain.csproj" />
+    <ProjectReference Include="..\StudySpaces.Usage.Data\StudySpaces.Usage.Data.csproj" />
+    <ProjectReference Include="..\..\Shared\StudySpaces.Contracts\StudySpaces.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shared\StudySpaces.Events.ServiceBus\StudySpaces.Events.ServiceBus.csproj" />
+  </ItemGroup>
+
+</Project>
