@@ -119,8 +119,38 @@ WHEN NOT MATCHED THEN
 GO
 
 -- =====================================================================
--- Aprobări (colegul responsabil adaugă aici tabelele lui)
+-- Aprobări
 -- =====================================================================
+
+IF OBJECT_ID(N'approvals.ApprovalRequest', N'U') IS NULL
+BEGIN
+    CREATE TABLE [approvals].[ApprovalRequest]
+    (
+        [ReservationId]  UNIQUEIDENTIFIER  NOT NULL CONSTRAINT [PK_ApprovalRequest] PRIMARY KEY CLUSTERED,
+        [StudentId]      VARCHAR(7)        NOT NULL,
+        [SpaceId]        VARCHAR(5)        NOT NULL,
+        [SpaceType]      VARCHAR(10)       NOT NULL CONSTRAINT [CK_ApprovalRequest_SpaceType] CHECK ([SpaceType] IN ('Individual', 'Group')),
+        [StartsAt]       DATETIMEOFFSET(0) NOT NULL,
+        [EndsAt]         DATETIMEOFFSET(0) NOT NULL,
+        [DurationMinutes] INT              NOT NULL CONSTRAINT [CK_ApprovalRequest_Duration] CHECK ([DurationMinutes] > 0),
+        [Status]         VARCHAR(10)       NOT NULL CONSTRAINT [CK_ApprovalRequest_Status] CHECK ([Status] IN ('Pending', 'Approved')),
+        [ApprovedBy]     VARCHAR(10)       NULL,
+        [RequestedAt]    DATETIMEOFFSET(0) NULL,
+        [ConfirmedAt]    DATETIMEOFFSET(0) NULL,
+        [ReminderAt]     DATETIMEOFFSET(0) NULL,
+        CONSTRAINT [CK_ApprovalRequest_Interval] CHECK ([EndsAt] > [StartsAt]),
+        CONSTRAINT [CK_ApprovalRequest_Decision] CHECK
+        (
+            ([Status] = 'Pending' AND [RequestedAt] IS NOT NULL AND [ApprovedBy] IS NULL AND [ConfirmedAt] IS NULL AND [ReminderAt] IS NULL)
+            OR
+            ([Status] = 'Approved' AND [RequestedAt] IS NULL AND [ApprovedBy] IS NOT NULL AND [ConfirmedAt] IS NOT NULL AND [ReminderAt] IS NOT NULL)
+        )
+    );
+
+    CREATE INDEX [IX_ApprovalRequest_Status_StartsAt]
+        ON [approvals].[ApprovalRequest]([Status], [StartsAt]);
+END
+GO
 
 -- =====================================================================
 -- Utilizare (colegul responsabil adaugă aici tabelele lui)
