@@ -7,7 +7,7 @@ Studentul ajunge la spațiu și face check-in din interfață. Workflow-ul verif
 | Actor | Comandă / declanșator | Agregat | Eveniment | Pe happy path |
 | --- | --- | --- | --- | --- |
 | Politică: la `ReservationConfirmed` | `ExpectAttendance` | `Attendance` | `AttendanceExpected` | Da |
-| Sistem automat, la `ReminderAt` | `SendReminder` | `Attendance` | `ReminderSent` | Da |
+| Sistem automat, la `ReminderAt` | `SendReminder` | `Attendance` | `ReminderSent` | Nu (neimplementat) |
 | Student, din interfață | `CheckIn` | `Attendance` | `CheckedIn` | Da |
 | Sistem automat, la StartsAt + 15 min fără check-in | `MarkNoShow` | `Attendance` | `NoShowRecorded` | Nu |
 | Politică: la al 3-lea `NoShowRecorded` | `BlockStudent` | `StudentPenalty` | `StudentBlocked` | Nu |
@@ -33,41 +33,45 @@ Statisticile de utilizare se construiesc din evenimentele `CheckedIn` și `NoSho
 | --- | --- | --- | --- |
 | Consumă | `approvals` | `usage` | `ReservationConfirmed` |
 | Publică | `usage` | `reservations` | `CheckedIn` (`study-spaces.checked-in.v1`) |
-| Publică (în afara happy path) | `usage` | `reservations` | `StudentBlocked` |
+| Consumă (ignorat) | `approvals` | `usage` | `ApprovalRequested` |
+| Publică (în afara happy path, neimplementat) | `usage` | `reservations` | `StudentBlocked` |
 
-Handler-ul pentru `ReservationConfirmed` salvează prezența așteptată și programează reminder-ul la `ReminderAt`. E o politică, nu unul dintre cele trei workflow-uri.
+Handler-ul pentru `ReservationConfirmed` salvează prezența așteptată (un duplicat e ignorat). E o politică, nu unul dintre cele trei workflow-uri. Reminder-ul de la `ReminderAt` **nu e implementat**: evenimentul îl conține, dar Utilizare nu programează nimic.
+
+Subscripția `usage` de pe topicul `approvals` primește și `ApprovalRequested`. Utilizare n-are ce face cu el, dar îl confirmă explicit (`ApprovalRequestedHandler`); altfel ar ajunge la mesaje moarte, ca eveniment fără handler.
 
 ## Workflow
+
+Numele din notație corespund tipurilor din cod: `CheckIn.Unvalidated` / `.Validated` / `.Timely` / `.Recorded`.
 
 ```
 bounded context: Utilizare
 workflow: "Înregistrează prezența"
-  triggered by: comanda "CheckIn"
+  triggered by: comanda "CheckIn"   (POST /check-ins, din interfață)
   primary input: UnvalidatedCheckIn
-  other input: prezențele așteptate (din ReservationConfirmed),
-               check-in-urile deja înregistrate,
-               fereastra de check-in, ora curentă
+  other input: prezența așteptată pentru rezervare (salvată din ReservationConfirmed),
+               check-in-ul deja înregistrat (dacă există),
+               fereastra de check-in (10 min înainte, 15 min după), ora curentă
   output events: "CheckedIn" OR "CheckInFailed"
-  side-effects: prezența salvată,
+  side-effects: check-in-ul salvat în usage.CheckIn,
                 CheckedIn publicat pe topicul usage
 
 // ---------- intrări ----------
 data UnvalidatedCheckIn = ReservationId: string AND StudentId: string
 
 // ---------- obiecte-valoare ----------
-data ReservationId = același format ca în Rezervări, tip propriu
-data StudentId = număr matricol, tip propriu
-data SpaceId = string de forma S-000, tip propriu
+data ReservationId = GUID, tip propriu
+data StudentId = "LM" + 5 cifre, tip propriu
+data SpaceId = "S-" + 3 cifre, tip propriu
 data TimeSlot = StartsAt AND EndsAt
 data ExpectedAttendance = ReservationId AND StudentId AND SpaceId AND TimeSlot
-data CheckInWindow = EarlyMinutes AND LateMinutes     // 10 min înainte, 15 min după (inclusiv)
-data MinutesLate = întreg ≥ 0
-// check-in-ul se face din interfață, cu un buton; doar titularul rezervării îl poate face
+data CheckInWindow = Early AND Late            // 10 min înainte, 15 min după (inclusiv)
+data MinutesLate = întreg ≥ 0                  // max(0, CheckedInAt − StartsAt)
 
 // ---------- stări ----------
-data ValidatedCheckIn = ExpectedAttendance             // rezervarea există, e a studentului, fără check-in
-data TimelyCheckIn = ValidatedCheckIn AND MinutesLate
-data RecordedCheckIn = TimelyCheckIn AND CheckedInAt
+data ValidatedCheckIn = ExpectedAttendance     // rezervarea e confirmată, e a studentului, fără check-in
+data TimelyCheckIn = ExpectedAttendance AND MinutesLate
+data RecordedCheckIn = ExpectedAttendance AND MinutesLate AND CheckedInAt
 
 data CheckIn = UnvalidatedCheckIn OR ValidatedCheckIn OR TimelyCheckIn OR RecordedCheckIn
 
@@ -78,31 +82,31 @@ data CheckInFailed = ValidationFailed OR UnknownReservation OR NotYourReservatio
                   OR AlreadyCheckedIn OR TooEarly OR TooLate
 data ValidationFailed = list of ValidationError
 data ValidationError = InvalidReservationId OR InvalidStudentId
-data UnknownReservation = ReservationId          // nu există sau nu e confirmată
+data UnknownReservation = ReservationId          // nu există sau nu e (încă) confirmată
 data NotYourReservation = ReservationId AND StudentId
 data AlreadyCheckedIn = ReservationId AND CheckedInAt
 data TooEarly = ReservationId AND OpensAt
-data TooLate = ReservationId AND ClosedAt        // de aici se ocupă MarkNoShow
+data TooLate = ReservationId AND ClosesAt
 
 // ---------- pași ----------
 substep "Validează check-in-ul" =
   input: UnvalidatedCheckIn
   output: ValidatedCheckIn OR CheckInFailed
-  dependencies: findExpected, existingCheckIn
-  parsează ReservationId și StudentId; dacă există erori → ValidationFailed
-  dacă findExpected(ReservationId) nu găsește nimic → UnknownReservation
-  dacă StudentId ≠ StudentId-ul rezervării → NotYourReservation
-  dacă existingCheckIn(ReservationId) există → AlreadyCheckedIn
+  dependencies: expectedAttendance, existingCheckIn
+  parsează ReservationId și StudentId (Result.Combine); dacă există erori → ValidationFailed
+  dacă nu există prezență așteptată pentru rezervare → UnknownReservation
+  dacă StudentId nu e titularul rezervării → NotYourReservation
+  dacă există deja un check-in → AlreadyCheckedIn
   altfel → ValidatedCheckIn
 
 substep "Verifică fereastra de timp" =
   input: ValidatedCheckIn
-  output: TimelyCheckIn OR TooEarly OR TooLate
+  output: TimelyCheckIn OR CheckInFailed
   dependencies: checkInWindow, now
-  OpensAt = StartsAt − EarlyMinutes
-  ClosedAt = StartsAt + LateMinutes                  // 15 minute
+  OpensAt = StartsAt − Early
+  ClosesAt = StartsAt + Late
   dacă now < OpensAt → TooEarly
-  dacă now > ClosedAt → TooLate
+  dacă now > ClosesAt → TooLate
   altfel → TimelyCheckIn cu MinutesLate = max(0, now − StartsAt)
 
 substep "Înregistrează prezența" =
@@ -112,6 +116,18 @@ substep "Înregistrează prezența" =
   atașează CheckedInAt = now
   // nu poate eșua
 ```
+
+### Salvarea
+
+Cheia primară a tabelului `usage.CheckIn` e `ReservationId`. Dacă două check-in-uri pentru aceeași rezervare ajung simultan, al doilea e respins de baza de date și se întoarce tot ca `AlreadyCheckedIn`.
+
+| Eroare | Cod HTTP |
+| --- | --- |
+| `Validation` | 400 |
+| `NotYourReservation` | 403 |
+| `UnknownReservation` | 404 |
+| `AlreadyCheckedIn` | 409 |
+| `TooEarly`, `TooLate` | 422 |
 
 ## Decizii de domeniu
 

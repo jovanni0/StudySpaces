@@ -11,7 +11,7 @@ Studentul cere un spațiu pentru un interval orar. Workflow-ul verifică datele,
 | Politică: la `ReservationConfirmed` | `MarkConfirmed` | `Reservation` | `ReservationMarkedConfirmed` | Da |
 | Politică: la `CheckedIn` | `MarkUsed` | `Reservation` | `ReservationUsed` | Da |
 | Student | `CancelReservation` | `Reservation` | `ReservationCancelled` | Nu |
-| Politică: la `StudentBlocked` | `BlockStudent` | `StudentBlock` (model de citire) | — | Nu |
+| Politică: la `StudentBlocked` | `BlockStudent` | `StudentBlock` (model de citire) | — | Nu (neimplementat) |
 
 Căutarea spațiilor libere (filtru după capacitate, echipament și interval) e o **interogare**, nu un workflow: `GET /spaces/available`, citită din catalogul de spații și din rezervările existente.
 
@@ -37,7 +37,7 @@ Căutarea spațiilor libere (filtru după capacitate, echipament și interval) e
 | --- | --- | --- | --- |
 | Publică | `reservations` | `approvals` | `ReservationCreated` (`study-spaces.reservation.created.v1`) |
 | Consumă | `approvals` | `reservations` | `ApprovalRequested`, `ReservationConfirmed` |
-| Consumă | `usage` | `reservations` | `CheckedIn`, `StudentBlocked` |
+| Consumă | `usage` | `reservations` | `CheckedIn` (`StudentBlocked` e prevăzut, dar neimplementat) |
 
 ## Workflow
 
@@ -141,6 +141,50 @@ substep "Rezervă intervalul" =
   dacă există conflicte → SlotUnavailable cu lista lor
   altfel atașează ReservationId = newReservationId și CreatedAt = now → CreatedReservation
 ```
+
+## Salvarea și concurența
+
+Operația `Reserve` lucrează pe un instantaneu al rezervărilor, deci două cereri simultane pentru același interval pot trece amândouă de ea. De aceea salvarea (`ReservationsRepository.TryAddAsync`) repetă verificarea într-o tranzacție:
+
+1. blochează rândul sălii în `reservations.Space` (`SELECT … WITH (UPDLOCK, ROWLOCK)`); o altă salvare pentru aceeași sală așteaptă aici;
+2. verifică din nou suprapunerea, pe date garantat actuale;
+3. inserează rezervarea cu status `Requested` și face commit.
+
+Dacă între citire și salvare intervalul a fost ocupat, rezultatul e tot `SlotUnavailable` (HTTP 409), nu o excepție. Salvările pentru săli diferite nu se blochează între ele.
+
+## Statusul rezervării
+
+După creare, statusul se schimbă doar la primirea evenimentelor de la celelalte contexte. Handler-ele sunt politici, nu workflow-uri:
+
+| Eveniment primit | Status nou | Handler |
+| --- | --- | --- |
+| `ApprovalRequested` | `PendingApproval` | `ApprovalRequestedHandler` |
+| `ReservationConfirmed` | `Confirmed` | `ReservationConfirmedHandler` |
+| `CheckedIn` | `Used` | `CheckedInHandler` |
+
+```
+Requested ──► PendingApproval ──► Confirmed ──► Used
+    │                                  ▲
+    └──────────────────────────────────┘   (intervale scurte: confirmare directă)
+```
+
+Regula **„statusul avansează doar înainte”** e în domeniu (`ReservationStatusRules.AllowedPredecessors`) și e aplicată atomic de baza de date, într-un singur `UPDATE … WHERE Status IN (predecesorii permiși)`. Așa, un mesaj livrat de două ori sau sosit în altă ordine (de exemplu un `ApprovalRequested` după `ReservationConfirmed`) e ignorat, fără să strice statusul.
+
+| Rezultatul actualizării | Ce face handler-ul |
+| --- | --- |
+| `Advanced` (statusul s-a schimbat) | Confirmă mesajul (`Completed`) |
+| `Ignored` (deja în acel status sau mai departe) | Confirmă mesajul (`Completed`) |
+| `NotFound` sau ID invalid | Mută mesajul la mesaje moarte (`Failed`) |
+
+## Interogări
+
+| Endpoint | Ce întoarce |
+| --- | --- |
+| `GET /reservations/{id}` | O rezervare, cu statusul curent |
+| `GET /reservations?studentId=` | Rezervările unui student, cele mai noi primele |
+| `GET /spaces/available?startsAt=&endsAt=&participants=&equipment=` | Sălile libere din interval, filtrate după capacitate și dotări |
+
+Interogările nu trec prin domeniu (`IReservationsQuery` din `Data`): citesc direct rânduri gata de trimis ca JSON.
 
 ## Decizii de domeniu
 

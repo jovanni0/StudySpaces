@@ -42,54 +42,57 @@ Așa, aprobarea manuală nu e cod separat: trece prin aceeași validare, aceeaș
 | Publică | `approvals` | `reservations`, `usage` | `ReservationConfirmed` (`study-spaces.approval.confirmed.v1`) |
 | Publică | `approvals` | `reservations` | `ApprovalRequested` (`study-spaces.approval.requested.v1`) |
 
-Mesajele pot sosi de mai multe ori (livrare at-least-once, Lucrarea 8). Dacă cererea are deja o decizie, workflow-ul întoarce `AlreadyDecided`, iar handler-ul confirmă mesajul fără să facă nimic altceva.
+Mesajele pot sosi de mai multe ori (livrare at-least-once, Lucrarea 8). Dacă cererea are deja o decizie, workflow-ul întoarce `AlreadyDecided`, iar handler-ul **retrimite evenimentul deciziei salvate** și confirmă mesajul. Retrimiterea acoperă cazul în care decizia s-a salvat, dar publicarea evenimentului a eșuat; pentru consumatori un duplicat e inofensiv, pentru că și Rezervări, și Utilizare îl ignoră.
 
 ## Workflow
+
+Numele din notație corespund tipurilor din cod: `ApprovalRequest.Unvalidated` / `.Validated` / `.Pending` / `.Approved` și `ApprovalDecision.Approved` / `.AwaitingApproval`.
 
 ```
 bounded context: Aprobări
 workflow: "Confirmă rezervarea"
   triggered by: evenimentul "ReservationCreated" | comanda "ApproveReservation"
   primary input: UnvalidatedApprovalRequest
-  other input: cererea de aprobare existentă pentru rezervare, bibliotecarii,
-               pragul de durată pentru aprobare, intervalul reminder-ului (30 min),
+  other input: cererea de aprobare deja salvată pentru rezervare (dacă există),
+               bibliotecarii cunoscuți (din configurație),
+               politica de aprobare (pragul de 2 h, reminder-ul cu 30 min înainte),
                ora curentă
   output events: "ReservationConfirmed" OR "ApprovalRequested" OR "ConfirmReservationFailed"
-  side-effects: cererea de aprobare salvată (Pending sau Approved),
+  side-effects: cererea salvată în approvals.ApprovalRequest (Pending sau Approved),
                 evenimentul rezultat publicat pe topicul approvals
 
 // ---------- intrări ----------
 data UnvalidatedApprovalRequest = ReservationId: string AND StudentId: string
                               AND SpaceId: string AND SpaceType: string
                               AND StartsAt: string AND EndsAt: string
-                              AND ApprovalSource
-data ApprovalSource = FromReservationCreated
-                   OR FromLibrarian(LibrarianId: string)
-// FromReservationCreated: datele vin din eveniment
-// FromLibrarian: API-ul încarcă datele din cererea Pending salvată
+                              AND LibrarianId: string opțional
+// din ReservationCreated: toate câmpurile, fără LibrarianId
+// din ApproveReservation (interfață): doar ReservationId și LibrarianId;
+//   restul datelor se iau din cererea Pending deja salvată
 
 // ---------- obiecte-valoare ----------
-data ReservationId = același format ca în Rezervări, tip propriu
-data StudentId = număr matricol, tip propriu
-data SpaceId = string de forma S-000, tip propriu
+data ReservationId = GUID, tip propriu
+data StudentId = "LM" + 5 cifre, tip propriu
+data SpaceId = "S-" + 3 cifre, tip propriu
 data SpaceType = Individual OR Group
 data TimeSlot = StartsAt AND EndsAt
 data Duration = minute, > 0
-data LibrarianId = string de forma B-00, dintr-o listă fixă   // fără autentificare reală
-data ApprovedBy = Automatic OR Librarian(LibrarianId)
+data LibrarianId = "B-" + 2 cifre, dintr-o listă configurată (B-01, B-02, B-03)
+data ApprovedBy = Automatic OR Librarian(LibrarianId)   // pe fir: "Automatic" sau "B-01"
 
 // ---------- stări ----------
-data ValidatedApprovalRequest = ReservationId AND StudentId AND SpaceId AND SpaceType
-                            AND TimeSlot AND Duration
-                            AND ManualApproval: LibrarianId opțional
-data DecidedRequest = Approved(ValidatedApprovalRequest AND ApprovedBy)
-                   OR AwaitingApproval(ValidatedApprovalRequest)
-data ConfirmedReservation = ValidatedApprovalRequest AND ApprovedBy
-                        AND ConfirmedAt AND ReminderAt
-data PendingApproval = ValidatedApprovalRequest AND RequestedAt
+data ValidatedRequest = ReservationId AND StudentId AND SpaceId AND SpaceType
+                    AND TimeSlot AND Duration
+                    AND ManualApproval: LibrarianId opțional
+data ApprovalDecision = Approved(ValidatedRequest AND ApprovedBy)
+                     OR AwaitingApproval(ValidatedRequest)
+data PendingRequest = ReservationId AND StudentId AND SpaceId AND SpaceType
+                  AND TimeSlot AND Duration AND RequestedAt
+data ApprovedRequest = ReservationId AND StudentId AND SpaceId AND SpaceType
+                   AND TimeSlot AND Duration AND ApprovedBy AND ConfirmedAt AND ReminderAt
 
-data Approval = UnvalidatedApprovalRequest OR ValidatedApprovalRequest
-             OR DecidedRequest OR ConfirmedReservation OR PendingApproval
+data ApprovalRequest = UnvalidatedApprovalRequest OR ValidatedRequest
+                    OR PendingRequest OR ApprovedRequest
 
 // ---------- ieșiri ----------
 data ReservationConfirmed = ReservationId AND StudentId AND SpaceId AND TimeSlot
@@ -100,44 +103,55 @@ data ConfirmReservationFailed = ValidationFailed OR AlreadyDecided OR NotPending
                              OR UnknownLibrarian
 data ValidationFailed = list of ValidationError
 data ValidationError = InvalidReservationId OR InvalidStudentId OR InvalidSpaceId
-                    OR InvalidSpaceType OR InvalidTimeSlot
-data AlreadyDecided = ReservationId AND CurrentStatus
-data NotPending = ReservationId AND CurrentStatus
+                    OR InvalidSpaceType OR InvalidTimeSlot(TimeSlotError)
+data AlreadyDecided = ReservationId AND CurrentStatus   // ReservationCreated primit din nou
+data NotPending = ReservationId AND CurrentStatus       // aprobare pentru o cerere care nu așteaptă
 data UnknownLibrarian = LibrarianId
 
 // ---------- pași ----------
 substep "Validează cererea" =
   input: UnvalidatedApprovalRequest
-  output: ValidatedApprovalRequest OR ConfirmReservationFailed
-  dependencies: existingApproval, isLibrarian
-  parsează fiecare câmp; Duration = EndsAt − StartsAt
-  combină toate rezultatele (Result.Combine); dacă există erori → ValidationFailed
-  dacă ApprovalSource = FromReservationCreated:
-      dacă existingApproval(ReservationId) există deja → AlreadyDecided
-  dacă ApprovalSource = FromLibrarian(id):
-      dacă existingApproval(ReservationId) nu e Pending → NotPending
-      dacă isLibrarian(id) e fals → UnknownLibrarian
-      altfel ManualApproval = id
-  → ValidatedApprovalRequest
+  output: ValidatedRequest OR ConfirmReservationFailed
+  dependencies: existingRequest, knownLibrarians
+  dacă LibrarianId lipsește (cererea vine din ReservationCreated):
+      parsează toate câmpurile (Result.Combine); dacă există erori → ValidationFailed
+      dacă există deja o cerere salvată pentru rezervare → AlreadyDecided
+  dacă LibrarianId există (aprobare din interfață):
+      dacă ReservationId nu e valid → ValidationFailed
+      dacă cererea salvată lipsește sau nu e Pending → NotPending
+      dacă LibrarianId nu e valid sau nu e în knownLibrarians → UnknownLibrarian
+      altfel datele vin din cererea Pending, cu ManualApproval = LibrarianId
+  → ValidatedRequest
 
-substep "Aplică politica de aprobare" =
-  input: ValidatedApprovalRequest
-  output: DecidedRequest
-  dependencies: approvalThreshold
+substep "Decide" =
+  input: ValidatedRequest
+  output: ApprovalDecision
+  dependencies: policy.ApprovalThreshold
   dacă ManualApproval există → Approved, ApprovedBy = Librarian(ManualApproval)
-  altfel dacă Duration ≤ approvalThreshold (2h) → Approved, ApprovedBy = Automatic
+  altfel dacă Duration ≤ ApprovalThreshold (2 h) → Approved, ApprovedBy = Automatic
   altfel → AwaitingApproval
   // nu poate eșua
 
-substep "Finalizează decizia" =
-  input: DecidedRequest
-  output: ConfirmedReservation OR PendingApproval
-  dependencies: reminderLead, now
-  dacă Approved → ConfirmedReservation cu ConfirmedAt = now
-                  și ReminderAt = StartsAt − reminderLead
-  dacă AwaitingApproval → PendingApproval cu RequestedAt = now
+substep "Finalizează" =
+  input: ApprovalDecision
+  output: ApprovedRequest OR PendingRequest
+  dependencies: policy.ReminderLead, now
+  Approved → ApprovedRequest cu ConfirmedAt = now
+             și ReminderAt = StartsAt − ReminderLead (30 min)
+  AwaitingApproval → PendingRequest cu RequestedAt = now
   // nu poate eșua; ambele ramuri sunt succes și produc câte un eveniment
 ```
+
+### Salvarea
+
+- O cerere nouă se inserează. Cheia primară e `ReservationId`, deci un al doilea `ReservationCreated` pentru aceeași rezervare nu poate crea o a doua cerere.
+- O aprobare manuală trece cererea din `Pending` în `Approved` printr-un `UPDATE … WHERE Status = 'Pending'`. Dacă doi bibliotecari aprobă în același timp, doar unul reușește; celălalt primește `NotPending` (HTTP 409).
+
+| Eroare | Cod HTTP (la aprobarea din interfață) |
+| --- | --- |
+| `Validation` | 400 |
+| `UnknownLibrarian` | 403 |
+| `AlreadyDecided`, `NotPending` | 409 |
 
 ## Decizii de domeniu
 

@@ -17,11 +17,11 @@ Happy path: **studentul rezervă → rezervarea e confirmată → studentul face
 3. **Bibliotecar → Aprobări (doar pentru intervale lungi):** `ApproveReservation` → `ReservationConfirmed`
 4. **Aprobări → Rezervări și Utilizare (coadă):** `ReservationConfirmed`
     - Rezervări marchează rezervarea `Confirmed`
-    - Utilizare salvează prezența așteptată și programează reminder-ul de cu 30 de minute înainte
+    - Utilizare salvează prezența așteptată (evenimentul conține și `ReminderAt`, dar reminder-ul nu e implementat)
 5. **Student → Utilizare:** `CheckIn` → `CheckedIn`
 6. **Utilizare → Rezervări (coadă):** `CheckedIn` → rezervarea marcată `Used`
 
-În afara happy path-ului: anularea de către student, respingerea de către bibliotecar, no-show-ul (`NoShowRecorded`) și blocarea după 3 no-show-uri (`StudentBlocked`, consumat de Rezervări).
+În afara happy path-ului: anularea de către student, respingerea de către bibliotecar, no-show-ul (`NoShowRecorded`) și blocarea după 3 no-show-uri (`StudentBlocked`, consumat de Rezervări). Niciunul nu e implementat; Rezervări verifică doar tabelul `BlockedStudent`, populat din scriptul SQL.
 
 ## Agregate
 
@@ -39,14 +39,20 @@ Happy path: **studentul rezervă → rezervarea e confirmată → studentul face
 | --- | --- | --- | --- |
 | `reservations` | Rezervări | `approvals` | `ReservationCreated` |
 | `approvals` | Aprobări | `reservations`, `usage` | `ApprovalRequested`, `ReservationConfirmed` |
-| `usage` | Utilizare | `reservations` | `CheckedIn`, `StudentBlocked` |
+| `usage` | Utilizare | `reservations` | `CheckedIn` (`StudentBlocked` neimplementat) |
 
 Fiecare eveniment are un `EventType` stabil și versionat (ex. `study-spaces.reservation.created.v1`), folosit pentru rutare, ca în Lucrarea 8. Toți consumatorii sunt idempotenți, pentru că un mesaj poate fi livrat de mai multe ori.
 
-## Interfața grafică (minimală)
+## Interfața grafică
 
-| Ecran | Cine | Endpoint-uri |
+Proiectul `Web/StudySpaces.Web` servește o pagină statică la `http://localhost:5100`, care apelează direct cele trei API-uri (CORS permis în `Development`).
+
+| Tab | Cine | Endpoint-uri |
 | --- | --- | --- |
-| Caută și rezervă | Student | `GET /spaces/available`, `POST /reservations` |
-| Rezervările mele + check-in | Student | `GET /reservations?studentId=`, `POST /check-ins` |
-| Cereri de aprobat | Bibliotecar | `GET /approvals/pending`, `POST /approvals/{reservationId}/approve` |
+| Student | Student | `GET /spaces/available`, `POST /reservations`, `GET /reservations?studentId=`, `POST /check-ins` |
+| Bibliotecar | Bibliotecar | `GET /approvals/pending`, `POST /approvals/{reservationId}/approve` |
+| Scenarii | Testare | Scenarii automate și mixte (vezi README) |
+| Jurnal cereri | Testare | Toate cererile HTTP trimise de interfață, cu răspunsurile |
+| Setări | Testare | Adresele API-urilor |
+
+Panoul de ceas setează ora simulată pe toate cele trei API-uri deodată (`/dev/clock`), ca fereastra de check-in să poată fi testată fără să aștepți.
