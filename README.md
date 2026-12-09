@@ -93,6 +93,6 @@ Endpoint-uri disponibile doar în `Development`:
 
 | Membru | Grupa | Responsabilitate |
 | --- | --- | --- |
-| … | … | Rezervări, partea comună |
-| … | … | Aprobări |
-| … | … | Utilizare |
+| Cucea Ioan | … | Rezervări, partea comună |
+| Mihoc Rares-Ionut | … | Aprobări |
+| Goron Emanuel | … | Utilizare |
