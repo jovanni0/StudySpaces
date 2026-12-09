@@ -8,6 +8,7 @@ using StudySpaces.Approvals.Domain.ValueObjects;
 using StudySpaces.Approvals.Domain.Workflows;
 using StudySpaces.Contracts.Events;
 using StudySpaces.Events.ServiceBus;
+using StudySpaces.Hosting;
 
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -28,7 +29,8 @@ builder.Services.AddSingleton(services =>
 builder.Services.AddSingleton<IReadOnlySet<LibrarianId>>(services =>
     services.GetRequiredService<IOptions<ApprovalPolicyOptions>>().Value.ToLibrarians());
 
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddClock(builder.Environment);
+builder.Services.AddUiCors(builder.Configuration);
 builder.Services.AddScoped<ConfirmReservationWorkflow>();
 
 builder.Services.AddAzureClients(azure => azure.AddServiceBusClient(
@@ -51,11 +53,13 @@ WebApplication app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "StudySpaces.Approvals.Api v1"));
+    app.MapDevClock();
 }
 else
 {

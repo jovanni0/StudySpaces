@@ -2,6 +2,7 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
 using StudySpaces.Contracts.Events;
 using StudySpaces.Events.ServiceBus;
+using StudySpaces.Hosting;
 using StudySpaces.Reservations.Api.Endpoints;
 using StudySpaces.Reservations.Api.Messaging;
 using StudySpaces.Reservations.Api.Options;
@@ -26,7 +27,8 @@ builder.Services
 builder.Services.AddSingleton(services =>
     services.GetRequiredService<IOptions<ReservationPolicyOptions>>().Value.ToPolicy());
 
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddClock(builder.Environment);
+builder.Services.AddUiCors(builder.Configuration);
 builder.Services.AddScoped<CreateReservationWorkflow>();
 
 builder.Services.AddAzureClients(azure => azure.AddServiceBusClient(
@@ -52,17 +54,19 @@ WebApplication app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors();
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
-    app.MapDevEvents();
 }
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "StudySpaces.Reservations.Api v1"));
+    app.MapDevEvents();
+    app.MapDevClock();
 }
 
 app.MapReservations();

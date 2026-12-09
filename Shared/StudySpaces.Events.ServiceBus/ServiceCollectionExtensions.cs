@@ -11,7 +11,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddServiceBusEventSender(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<ServiceBusEventsOptions>().Bind(configuration.GetSection(ServiceBusEventsOptions.SectionName));
-        services.AddSingleton(TimeProvider.System);
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IEventSender, ServiceBusTopicEventSender>();
         return services;
     }

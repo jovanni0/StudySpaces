@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudySpaces</title>
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>StudySpaces</h1>
+    <div id="services" class="services"></div>
+    <div class="clock">
+      <span id="clock-status">Ceas: …</span>
+      <input type="datetime-local" id="clock-input">
+      <button id="clock-set">Setează ceasul</button>
+      <button id="clock-plus15" class="secondary">+15 min</button>
+      <button id="clock-plus60" class="secondary">+1 h</button>
+      <button id="clock-reset" class="secondary">Ora reală</button>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="student" class="active">Student</button>
+    <button data-tab="librarian">Bibliotecar</button>
+    <button data-tab="scenarios">Scenarii</button>
+    <button data-tab="log">Jurnal cereri</button>
+    <button data-tab="settings">Setări</button>
+  </nav>
+
+  <main>
+    <section id="tab-student" class="tab active">
+      <fieldset>
+        <legend>Student</legend>
+        <div class="row">
+          <label>Număr matricol <input id="student-id" value="LM12345" size="10"></label>
+          <button id="student-load">Încarcă rezervările</button>
+          <label class="inline"><input type="checkbox" id="student-auto" checked> reîmprospătare automată</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Caută și rezervă</legend>
+        <div class="row">
+          <label>Început <input type="datetime-local" id="search-start" step="1800"></label>
+          <label>Durată <select id="search-duration"></select></label>
+          <label>Participanți <input type="number" id="search-participants" value="1" min="1" size="4"></label>
+          <span id="search-equipment" class="row"></span>
+          <button id="search-run">Caută săli libere</button>
+        </div>
+        <div id="search-results"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Rezervările studentului</legend>
+        <div id="student-reservations"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ultimul răspuns</legend>
+        <div id="student-response" class="response"><p class="muted">—</p></div>
+      </fieldset>
+    </section>
+
+    <section id="tab-librarian" class="tab">
+      <fieldset>
+        <legend>Bibliotecar</legend>
+        <div class="row">
+          <label>Identificator <input id="librarian-id" value="B-01" list="librarians" size="6"></label>
+          <datalist id="librarians"><option value="B-01"><option value="B-02"><option value="B-03"></datalist>
+          <button id="librarian-load">Reîmprospătează</button>
+          <label class="inline"><input type="checkbox" id="librarian-auto" checked> reîmprospătare automată</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cereri care așteaptă aprobare</legend>
+        <div id="pending"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ultimul răspuns</legend>
+        <div id="librarian-response" class="response"><p class="muted">—</p></div>
+      </fieldset>
+    </section>
+
+    <section id="tab-scenarios" class="tab">
+      <fieldset>
+        <legend>Scenarii</legend>
+        <p class="muted">
+          <strong>Automate:</strong> rulează singure și verifică fiecare pas.
+          <strong>Mixte:</strong> se opresc la pașii ✋ și așteaptă să faci tu acțiunea (bannerul de jos îți spune ce și unde);
+          continuă singure când detectează rezultatul.
+        </p>
+        <div id="scenario-list"></div>
+        <div class="row">
+          <button id="scenario-run">Rulează selectate</button>
+          <button id="scenario-run-auto" class="secondary">Rulează toate cele automate</button>
+          <label class="inline"><input type="checkbox" id="scenario-step"> pas cu pas</label>
+          <button id="scenario-stop" class="danger" disabled>Oprește</button>
+          <span id="scenario-summary"></span>
+        </div>
+      </fieldset>
+      <div id="scenario-output"></div>
+    </section>
+
+    <section id="tab-log" class="tab">
+      <fieldset>
+        <legend>Jurnal cereri</legend>
+        <p class="muted">Toate cererile făcute din pagină, cele mai noi primele (fără reîmprospătările automate).</p>
+        <button id="log-clear" class="secondary">Golește</button>
+        <div id="log-list"></div>
+      </fieldset>
+    </section>
+
+    <section id="tab-settings" class="tab">
+      <fieldset>
+        <legend>Adresele API-urilor</legend>
+        <div id="settings-fields" class="row"></div>
+        <div class="row">
+          <button id="settings-save">Salvează</button>
+          <button id="settings-reset" class="secondary">Valorile implicite</button>
+        </div>
+        <p class="muted">
+          Dacă schimbi portul acestei pagini, adaugă noua adresă și în <code>Cors:AllowedOrigins</code>
+          din <code>appsettings.Development.json</code> al fiecărui API.
+        </p>
+      </fieldset>
+    </section>
+  </main>
+
+  <div id="manual-banner" class="manual-banner" hidden></div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <Description>Interfața de test: o pagină statică (HTML + JavaScript) care apelează direct cele trei API-uri.</Description>
+  </PropertyGroup>
+
+</Project>

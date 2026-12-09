@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
@@ -10,6 +10,7 @@
     <ProjectReference Include="..\StudySpaces.Reservations.Data\StudySpaces.Reservations.Data.csproj" />
     <ProjectReference Include="..\..\Shared\StudySpaces.Contracts\StudySpaces.Contracts.csproj" />
     <ProjectReference Include="..\..\Shared\StudySpaces.Events.ServiceBus\StudySpaces.Events.ServiceBus.csproj" />
+    <ProjectReference Include="..\..\Shared\StudySpaces.Hosting\StudySpaces.Hosting.csproj" />
   </ItemGroup>
 
 </Project>

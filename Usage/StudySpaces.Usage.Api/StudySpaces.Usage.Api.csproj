@@ -11,6 +11,7 @@
     <ProjectReference Include="..\StudySpaces.Usage.Data\StudySpaces.Usage.Data.csproj" />
     <ProjectReference Include="..\..\Shared\StudySpaces.Contracts\StudySpaces.Contracts.csproj" />
     <ProjectReference Include="..\..\Shared\StudySpaces.Events.ServiceBus\StudySpaces.Events.ServiceBus.csproj" />
+    <ProjectReference Include="..\..\Shared\StudySpaces.Hosting\StudySpaces.Hosting.csproj" />
   </ItemGroup>
 
 </Project>
