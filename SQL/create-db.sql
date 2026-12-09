@@ -123,5 +123,36 @@ GO
 -- =====================================================================
 
 -- =====================================================================
--- Utilizare (colegul responsabil adaugă aici tabelele lui)
+-- Utilizare
 -- =====================================================================
+
+-- Prezențele așteptate
+IF OBJECT_ID(N'usage.ExpectedAttendance', N'U') IS NULL
+BEGIN
+    CREATE TABLE [usage].[ExpectedAttendance]
+    (
+        [ReservationId] UNIQUEIDENTIFIER  NOT NULL CONSTRAINT [PK_ExpectedAttendance] PRIMARY KEY CLUSTERED,
+        [StudentId]     VARCHAR(7)        NOT NULL,
+        [SpaceId]       VARCHAR(5)        NOT NULL,
+        [StartsAt]      DATETIMEOFFSET(0) NOT NULL,
+        [EndsAt]        DATETIMEOFFSET(0) NOT NULL,
+        CONSTRAINT [CK_ExpectedAttendance_Interval] CHECK ([EndsAt] > [StartsAt])
+    );
+
+    CREATE INDEX [IX_ExpectedAttendance_Student_StartsAt] ON [usage].[ExpectedAttendance]([StudentId], [StartsAt]);
+END
+GO
+
+-- Check-in-urile
+IF OBJECT_ID(N'usage.CheckIn', N'U') IS NULL
+BEGIN
+    CREATE TABLE [usage].[CheckIn]
+    (
+        [ReservationId] UNIQUEIDENTIFIER  NOT NULL CONSTRAINT [PK_CheckIn] PRIMARY KEY CLUSTERED
+                        CONSTRAINT [FK_CheckIn_ExpectedAttendance] REFERENCES [usage].[ExpectedAttendance]([ReservationId]),
+        [StudentId]     VARCHAR(7)        NOT NULL,
+        [CheckedInAt]   DATETIMEOFFSET(0) NOT NULL,
+        [MinutesLate]   INT               NOT NULL CONSTRAINT [CK_CheckIn_MinutesLate] CHECK ([MinutesLate] >= 0)
+    );
+END
+GO

@@ -11,4 +11,10 @@
     <Project Path="Shared/StudySpaces.Events/StudySpaces.Events.csproj" />
     <Project Path="Shared/StudySpaces.Functional/StudySpaces.Functional.csproj" />
   </Folder>
+  <Folder Name="/Usage/">
+    <Project Path="Usage/StudySpaces.Usage.Api/StudySpaces.Usage.Api.csproj" />
+    <Project Path="Usage/StudySpaces.Usage.Data/StudySpaces.Usage.Data.csproj" />
+    <Project Path="Usage/StudySpaces.Usage.Domain.Tests/StudySpaces.Usage.Domain.Tests.csproj" />
+    <Project Path="Usage/StudySpaces.Usage.Domain/StudySpaces.Usage.Domain.csproj" />
+  </Folder>
 </Solution>

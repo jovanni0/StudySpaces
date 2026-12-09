@@ -1,0 +1,57 @@
+@api = http://localhost:5103
+@reservations = http://localhost:5101
+@id = ID_REZERVARE
+
+### 1. ReservationConfirmed simulat
+POST {{reservations}}/dev/events/reservation-confirmed/{{id}}
+
+### 2. Prezența așteptată a apărut în Utilizare
+GET {{api}}/attendances?studentId=LM12345
+
+### 3. 200: check-in reușit (în fereastra: cu 10 min înainte ... 15 min după început)
+POST {{api}}/check-ins
+Content-Type: application/json
+
+{
+    "reservationId": "{{id}}",
+    "studentId": "LM12345"
+}
+
+### 4. 409: al doilea check-in pentru aceeași rezervare
+POST {{api}}/check-ins
+Content-Type: application/json
+
+{
+    "reservationId": "{{id}}",
+    "studentId": "LM12345"
+}
+
+### 403: rezervarea e a altui student
+POST {{api}}/check-ins
+Content-Type: application/json
+
+{
+    "reservationId": "{{id}}",
+    "studentId": "LM54321"
+}
+
+### 404: rezervare inexistentă / neconfirmată
+POST {{api}}/check-ins
+Content-Type: application/json
+
+{
+    "reservationId": "00000000-0000-0000-0000-000000000001",
+    "studentId": "LM12345"
+}
+
+### 400: ambele câmpuri greșite (ambele erori raportate)
+POST {{api}}/check-ins
+Content-Type: application/json
+
+{
+    "reservationId": "abc",
+    "studentId": "x"
+}
+
+### Verifică în Rezervări: status Used după check-in
+GET {{reservations}}/reservations/{{id}}

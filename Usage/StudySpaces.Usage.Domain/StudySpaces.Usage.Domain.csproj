@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Modelul de domeniu al contextului Utilizare, în stil DDD funcțional.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\StudySpaces.Functional\StudySpaces.Functional.csproj" />
+  </ItemGroup>
+
+</Project>
