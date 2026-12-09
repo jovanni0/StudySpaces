@@ -1,4 +1,10 @@
 <Solution>
+  <Folder Name="/Approvals/">
+    <Project Path="Approvals/StudySpaces.Approvals.Api/StudySpaces.Approvals.Api.csproj" />
+    <Project Path="Approvals/StudySpaces.Approvals.Data/StudySpaces.Approvals.Data.csproj" />
+    <Project Path="Approvals/StudySpaces.Approvals.Domain.Tests/StudySpaces.Approvals.Domain.Tests.csproj" />
+    <Project Path="Approvals/StudySpaces.Approvals.Domain/StudySpaces.Approvals.Domain.csproj" />
+  </Folder>
   <Folder Name="/Reservations/">
     <Project Path="Reservations/StudySpaces.Reservations.Api/StudySpaces.Reservations.Api.csproj" />
     <Project Path="Reservations/StudySpaces.Reservations.Data/StudySpaces.Reservations.Data.csproj" />

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <ProjectReference Include="..\StudySpaces.Approvals.Domain\StudySpaces.Approvals.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -42,7 +42,17 @@ docker compose up -d     # SQL Server, scriptul bazei de date, emulatorul Servic
 dotnet build
 ```
 
-Apoi pornește cele trei API-uri (`StudySpaces.Reservations.Api`, `StudySpaces.Approvals.Api`, `StudySpaces.Usage.Api`).
+Configurează conexiunea la baza de date pentru ambele API-uri în User Secrets (înlocuiește `<parola din .env>` cu valoarea `MSSQL_SA_PASSWORD`):
+
+```bash
+dotnet user-secrets init --project Reservations/StudySpaces.Reservations.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=StudySpaces;User Id=sa;Password=<parola din .env>;TrustServerCertificate=True" --project Reservations/StudySpaces.Reservations.Api
+
+dotnet user-secrets init --project Approvals/StudySpaces.Approvals.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=StudySpaces;User Id=sa;Password=<parola din .env>;TrustServerCertificate=True" --project Approvals/StudySpaces.Approvals.Api
+```
+
+Apoi pornește cele trei API-uri (`StudySpaces.Reservations.Api`, `StudySpaces.Approvals.Api`, `StudySpaces.Usage.Api`) din mediul `Development`. Rezervările publică `ReservationCreated`, iar API-ul de aprobări consumă evenimentul, salvează cererea și publică `ApprovalRequested` sau `ReservationConfirmed`. Pentru o cerere în așteptare, folosește `GET /approvals/pending` și `POST /approvals/{reservationId}/approve` cu un `LibrarianId` configurat (`B-01`, `B-02` sau `B-03`).
 
 ## Echipa
 

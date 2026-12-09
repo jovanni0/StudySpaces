@@ -1,0 +1,13 @@
+@api = http://localhost:5102
+@reservationId = 01a24c97-439c-7dbd-bb83-f0937b3b836f
+
+### Cereri care așteaptă aprobarea bibliotecarului
+GET {{api}}/approvals/pending
+
+### Aprobă o rezervare în așteptare
+POST {{api}}/approvals/{{reservationId}}/approve
+Content-Type: application/json
+
+{
+  "librarianId": "B-01"
+}
